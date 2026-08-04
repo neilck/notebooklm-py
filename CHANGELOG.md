@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   host after the Gemini Notebook rebrand, preventing successful browser sign-ins from
   timing out after five minutes. Enterprise and RPC base-host validation remain
   unchanged. (#2013)
+- Cookie extraction now requests and ranks `notebook.google.com` binding cookies.
+  After the rebrand Google sets the per-product OSID / `__Secure-OSID` cookies on
+  that host too, so a browser that only populated them there could fail the
+  secondary-binding check. (#2013)
 
 ### Added
 
