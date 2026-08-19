@@ -240,6 +240,11 @@ class ArtifactDownload(BaseModel):
 
     type: str
     output_format: str | None = None
+    #: Download this exact artifact instead of the newest of ``type``. Needed
+    #: when a notebook holds several artifacts of one type (e.g. a second,
+    #: supplemental slide deck) and the caller has already resolved which one it
+    #: wants -- selecting by "latest" would race against the other renders.
+    artifact_id: str | None = None
 
 
 @router.get("")
@@ -339,10 +344,14 @@ async def download(notebook_id: str, body: ArtifactDownload, client: ClientDep) 
     temp_dir = tempfile.mkdtemp(prefix="nblm-download-")
     temp_path = os.path.join(temp_dir, f"artifact{spec.extension}")
     try:
+        # An explicit artifact_id selects that exact artifact (select_artifact
+        # short-circuits on it and ignores "latest"); otherwise fall back to the
+        # newest of this type.
         args: dict[str, Any] = {
             "notebook_id": notebook_id,
             "output_path": temp_path,
             "latest": True,
+            "artifact_id": body.artifact_id,
         }
         if body.output_format is not None:
             if not spec.format_choices:

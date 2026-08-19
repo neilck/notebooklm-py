@@ -37,14 +37,25 @@ _KIND_CODE = {
 }
 
 
-def make_artifact(artifact_id: str, kind: str, *, title: str = "Artifact") -> Artifact:
-    """Build a completed :class:`Artifact` of the named download-spec kind."""
+def make_artifact(
+    artifact_id: str,
+    kind: str,
+    *,
+    title: str = "Artifact",
+    created_at: datetime | None = None,
+) -> Artifact:
+    """Build a completed :class:`Artifact` of the named download-spec kind.
+
+    ``created_at`` defaults to now; pass it explicitly to order several
+    artifacts of one kind deterministically (the download core selects the
+    newest when no artifact id is given).
+    """
     return Artifact(
         id=artifact_id,
         title=title,
         _artifact_type=_KIND_CODE[kind],
         status=3,  # completed
-        created_at=datetime.now(timezone.utc),
+        created_at=created_at or datetime.now(timezone.utc),
     )
 
 
@@ -210,12 +221,14 @@ class FakeArtifacts:
         *,
         artifacts_data: Any = None,
     ) -> str:
+        self._s.last_download_artifact_id = artifact_id
         return await self._do_download(output_path)
 
     async def download_slide_deck(
         self, notebook_id: str, output_path: str, artifact_id: str | None = None, **kwargs: Any
     ) -> str:
         # A format-bearing download kind (output_format → pdf/pptx).
+        self._s.last_download_artifact_id = artifact_id
         return await self._do_download(output_path)
 
     async def _do_download(self, output_path: str) -> str:
@@ -290,6 +303,9 @@ class FakeClient:
         self.hide_new_sources: bool = False
         self.download_bytes: bytes = b"FAKE-ARTIFACT-BYTES"
         self.download_return_path: str | None = None
+        # Which artifact the download core actually selected, so a test can
+        # assert selection (not just that bytes came back).
+        self.last_download_artifact_id: str | None = None
         self.chat_error: Exception | None = None
         self.last_share_notify: bool | None = None
 

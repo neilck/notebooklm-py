@@ -368,6 +368,12 @@ curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
 curl -H "Authorization: Bearer $TOKEN" $BASE/v1/notebooks/<id>/artifacts/<task_id>  # poll
 curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
      -d '{"type":"audio"}' $BASE/v1/notebooks/<id>/artifacts/download -o out.mp3     # download
+# Downloads the NEWEST artifact of the type. When a notebook holds several of one
+# type (e.g. a second, supplemental slide deck), pass "artifact_id" to pick one
+# exactly; an id that matches nothing is a 409.
+curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"type":"slide-deck","output_format":"pdf","artifact_id":"<artifact-id>"}' \
+     $BASE/v1/notebooks/<id>/artifacts/download -o deck.pdf
 # File upload is multipart (the original filename + content-type are preserved):
 curl -H "Authorization: Bearer $TOKEN" -F 'file=@./notes.pdf' \
      $BASE/v1/notebooks/<id>/sources/file

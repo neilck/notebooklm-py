@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Select an exact artifact when downloading over REST.** The
+  `POST /v1/notebooks/{id}/artifacts/download` body now accepts an optional
+  `artifact_id`, downloading that artifact instead of the newest of `type`.
+  Previously the route hardcoded latest-wins, so a notebook holding more than
+  one artifact of a type (e.g. a supplemental slide deck alongside the original)
+  could only reach the most recent one — a caller that had already resolved
+  *which* deck it wanted had no way to say so, and silently got the wrong file.
+  An `artifact_id` matching nothing returns 409. Omitting it keeps the previous
+  newest-wins behaviour. The underlying client and download core already
+  supported id selection; only the HTTP surface was missing it.
 - **Retrieve the generation prompt behind an artifact** (#1571). New
   `client.artifacts.get_prompt(notebook_id, artifact_id)` returns the free-text
   prompt an artifact was generated from, and a matching `artifact get-prompt`

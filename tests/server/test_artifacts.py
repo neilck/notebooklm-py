@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
 
@@ -84,6 +85,55 @@ def test_download_completed_artifact_streams_bytes(
 def test_download_not_ready_is_409(authed_client: TestClient) -> None:
     # No artifacts exist → NO_ARTIFACTS → 409, not 500.
     resp = authed_client.post("/v1/notebooks/nb-1/artifacts/download", json={"type": "audio"})
+    assert resp.status_code == 409
+
+
+def test_download_artifact_id_selects_that_artifact(
+    authed_client: TestClient, fake_client: FakeClient
+) -> None:
+    # Two decks in one notebook: the OLDER one is requested by id, so the
+    # newest-wins default must not win.
+    older = make_artifact(
+        "deck-1", "slide-deck", created_at=datetime(2024, 1, 1, tzinfo=timezone.utc)
+    )
+    newer = make_artifact(
+        "deck-2", "slide-deck", created_at=datetime(2024, 6, 1, tzinfo=timezone.utc)
+    )
+    fake_client.artifacts_store["nb-1"] = {"deck-1": older, "deck-2": newer}
+    resp = authed_client.post(
+        "/v1/notebooks/nb-1/artifacts/download",
+        json={"type": "slide-deck", "output_format": "pdf", "artifact_id": "deck-1"},
+    )
+    assert resp.status_code == 200
+    assert fake_client.last_download_artifact_id == "deck-1"
+
+
+def test_download_without_artifact_id_still_selects_newest(
+    authed_client: TestClient, fake_client: FakeClient
+) -> None:
+    older = make_artifact(
+        "deck-1", "slide-deck", created_at=datetime(2024, 1, 1, tzinfo=timezone.utc)
+    )
+    newer = make_artifact(
+        "deck-2", "slide-deck", created_at=datetime(2024, 6, 1, tzinfo=timezone.utc)
+    )
+    fake_client.artifacts_store["nb-1"] = {"deck-1": older, "deck-2": newer}
+    resp = authed_client.post(
+        "/v1/notebooks/nb-1/artifacts/download",
+        json={"type": "slide-deck", "output_format": "pdf"},
+    )
+    assert resp.status_code == 200
+    assert fake_client.last_download_artifact_id == "deck-2"
+
+
+def test_download_unknown_artifact_id_is_409(
+    authed_client: TestClient, fake_client: FakeClient
+) -> None:
+    fake_client.artifacts_store["nb-1"] = {"a1": make_artifact("a1", "audio")}
+    resp = authed_client.post(
+        "/v1/notebooks/nb-1/artifacts/download",
+        json={"type": "audio", "artifact_id": "nope"},
+    )
     assert resp.status_code == 409
 
 
